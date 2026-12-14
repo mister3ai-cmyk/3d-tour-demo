@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Segrex Development — 360° Тур с дрона</title>
+  <title>Segrex Development — 360° Тур резиденции</title>
 
   <!-- Fonts & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -279,7 +279,7 @@
       margin-top: 3px;
     }
 
-    /* Drone Telemetry Pill */
+    /* Entrance Status HUD Pill */
     #drone-telemetry {
       pointer-events: auto;
       display: inline-flex;
@@ -416,7 +416,7 @@
       text-align: center;
     }
 
-    /* Interactive 2D Floor Plan + Drone Radar Widget */
+    /* Interactive 2D Floor Plan + Radar Widget */
     #floorplan-panel {
       position: fixed;
       left: calc(14px + env(safe-area-inset-left));
@@ -571,8 +571,9 @@
       box-shadow: 0 14px 32px rgba(200, 169, 106, 0.48);
     }
 
-    /* Sales Office Modal */
-    #contact-modal-bg {
+    /* Modals Backdrop (Sales Office & Drone Upload Prompt) */
+    #contact-modal-bg,
+    #drone-modal-bg {
       position: fixed;
       inset: 0;
       z-index: 40;
@@ -584,7 +585,8 @@
       justify-content: center;
       padding: 16px;
     }
-    #contact-modal-bg.open {
+    #contact-modal-bg.open,
+    #drone-modal-bg.open {
       display: flex;
     }
     .contact-modal {
@@ -741,6 +743,16 @@
       border-color: var(--gold-bright);
       box-shadow: 0 4px 16px rgba(200, 169, 106, 0.35);
     }
+    /* Distinct Subtle Dashed-Gold Drone Pill */
+    .scene-pill.drone-pill {
+      border: 1px dashed rgba(200, 169, 106, 0.65);
+      background: rgba(200, 169, 106, 0.08);
+      color: var(--gold-bright);
+    }
+    .scene-pill.drone-pill:hover {
+      background: rgba(200, 169, 106, 0.2);
+      border-color: var(--gold-bright);
+    }
 
     /* Mobile Responsive Tuning (iPhone Safari & Android Chrome) */
     @media (max-width: 720px) {
@@ -804,7 +816,7 @@
   <!-- Non-blocking Loading Pill -->
   <div id="loading-pill" class="visible">
     <div class="mini-spinner"></div>
-    <span id="loading-label">Загрузка Дрон 360°...</span>
+    <span id="loading-label">Загрузка: Парадный вход...</span>
   </div>
   <div id="toast"></div>
 
@@ -823,14 +835,14 @@
             <span class="brand-name">SEGREX DEVELOPMENT</span>
             <span class="demo-pill">3D TOUR DEMO</span>
           </div>
-          <div class="brand-sub" id="scene-subtitle">Club Residence • JVC, Dubai — Аэросъёмка 45 м</div>
+          <div class="brand-sub" id="scene-subtitle">Club Residence • JVC, Dubai — Парадный вход и фасад</div>
         </div>
       </div>
 
-      <!-- Drone Telemetry HUD Pill -->
+      <!-- Entrance Status HUD Pill -->
       <div id="drone-telemetry">
         <span class="telemetry-dot"></span>
-        <span>DRONE 360° • ALT 45m • JVC, DUBAI</span>
+        <span>ПАРАДНЫЙ ВХОД • ФАСАД • JVC, DUBAI</span>
       </div>
     </div>
 
@@ -840,7 +852,7 @@
         <i class="fa-solid fa-rotate"></i>
         <span class="btn-text">Авто-обзор</span>
       </button>
-      <button class="ctrl-btn" id="btn-floorplan" title="План и радар дрона">
+      <button class="ctrl-btn" id="btn-floorplan" title="План резиденции">
         <i class="fa-solid fa-map"></i>
         <span class="btn-text">План</span>
       </button>
@@ -856,17 +868,17 @@
     </div>
   </header>
 
-  <!-- Interactive 2D Floor Plan & Drone Radar Widget -->
+  <!-- Interactive 2D Floor Plan & Radar Widget -->
   <aside id="floorplan-panel">
     <div class="fp-header">
       <span class="fp-title">План резиденции • JVC</span>
       <span class="fp-sub">145 м² + Rooftop</span>
     </div>
     <svg class="fp-svg" viewBox="0 0 240 190">
-      <!-- Drone Exterior Zone -->
-      <g class="fp-drone-badge" data-scene="drone">
-        <rect class="fp-zone active" data-scene="drone" x="12" y="10" width="216" height="30" rx="6" fill="rgba(200,169,106,0.12)" stroke="#C8A96A" stroke-dasharray="4 3" stroke-width="1.2" />
-        <text class="fp-text" x="120" y="28" style="fill:#DFC388; font-weight:700;">DRONE 45m • АЭРООБЗОР ЖК</text>
+      <!-- Entrance Exterior Zone -->
+      <g class="fp-drone-badge" data-scene="entrance">
+        <rect class="fp-zone active" data-scene="entrance" x="12" y="10" width="216" height="30" rx="6" fill="rgba(200,169,106,0.12)" stroke="#C8A96A" stroke-dasharray="4 3" stroke-width="1.2" />
+        <text class="fp-text" x="120" y="28" style="fill:#DFC388; font-weight:700;">ПАРАДНЫЙ ВХОД • ФАСАД</text>
       </g>
 
       <!-- Rooftop Terrace -->
@@ -949,6 +961,32 @@
     </div>
   </div>
 
+  <!-- Drone 360° Upload Prompt Modal -->
+  <div id="drone-modal-bg">
+    <div class="contact-modal">
+      <div class="popover-head" style="margin-bottom: 12px;">
+        <div>
+          <div class="popover-badge">АЭРОСЪЁМКА 360° • ОПЦИЯ</div>
+          <div class="popover-title">Нужно загрузить аэросъёмку</div>
+        </div>
+        <button class="popover-close" id="drone-modal-close" aria-label="Закрыть">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="popover-body" style="margin-bottom: 18px;">
+        Чтобы взлететь над объектом на высоту 45 м, загрузите готовую 360°-панораму с дрона. В боевом туре здесь открывается панорамный облёт ЖК и района JVC.
+      </p>
+      <div class="modal-actions" style="margin-bottom: 0;">
+        <button class="modal-btn gold" id="btn-drone-upload" type="button">
+          <i class="fa-solid fa-cloud-arrow-up"></i> Загрузить фото с дрона
+        </button>
+        <button class="modal-btn call" id="btn-drone-cancel" type="button">
+          Закрыть
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Bottom Scene Switcher Bar -->
   <nav class="hud-bottom">
     <div class="scene-bar" id="scene-bar"></div>
@@ -961,10 +999,10 @@
       // =========================================================================
       const SCENES = [
         {
-          id: 'drone',
-          name: 'Дрон 360°',
-          icon: 'fa-solid fa-helicopter',
-          subtitle: 'Аэросъёмка района • 45 м • JVC, Dubai',
+          id: 'entrance',
+          name: 'Парадный вход',
+          icon: 'fa-solid fa-building',
+          subtitle: 'Парадный вход и фасад • JVC, Dubai',
           url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/modern_buildings_2.jpg',
           fallbackType: 'drone',
           initialYaw: 12,
@@ -974,8 +1012,8 @@
             {
               type: 'nav',
               primary: true,
-              target: 'living',
-              label: 'Спуститься в резиденцию',
+              target: 'lobby',
+              label: 'Войти в резиденцию',
               yaw: 18,
               pitch: -22
             },
@@ -1017,8 +1055,8 @@
           initialPitch: -2,
           mapPos: { x: 74, y: 163 },
           hotspots: [
-            { type: 'nav', target: 'living', label: 'В гостиную', yaw: 24, pitch: -12 },
-            { type: 'nav', target: 'drone',  label: 'Взлететь на дрон 360°', yaw: -150, pitch: 8 },
+            { type: 'nav', target: 'living',   label: 'В гостиную', yaw: 24, pitch: -12 },
+            { type: 'nav', target: 'entrance', label: 'К парадному входу', yaw: -150, pitch: 8 },
             {
               type: 'info',
               yaw: -32,
@@ -1090,8 +1128,8 @@
           initialPitch: -3,
           mapPos: { x: 120, y: 64 },
           hotspots: [
-            { type: 'nav', target: 'drone',  label: 'Подняться на дрон (45 м)', yaw: 0, pitch: 18 },
-            { type: 'nav', target: 'living', label: 'Вернуться в гостиную', yaw: 175, pitch: -12 },
+            { type: 'nav', target: 'entrance', label: 'К парадному входу', yaw: 0, pitch: 18 },
+            { type: 'nav', target: 'living',   label: 'Вернуться в гостиную', yaw: 175, pitch: -12 },
             {
               type: 'info',
               yaw: -30,
@@ -1173,7 +1211,6 @@
           ctx.fillStyle = grad;
           ctx.fillRect(0, 0, w, h);
 
-          // Subtle skyline silhouettes along horizon
           ctx.fillStyle = 'rgba(17, 16, 14, 0.72)';
           for (let x = 0; x < w; x += 28) {
             const bh = 14 + ((x * 37) % 48);
@@ -1354,7 +1391,7 @@
           const el = document.createElement('div');
           if (h.type === 'nav') {
             el.className = 'hotspot-nav' + (h.primary ? ' primary-drone' : '');
-            const arrowIcon = h.primary ? 'fa-arrow-down' : 'fa-chevron-up';
+            const arrowIcon = h.primary ? 'fa-arrow-up' : 'fa-chevron-up';
             el.innerHTML = `
               <div class="hotspot-ring"><i class="fa-solid ${arrowIcon}"></i></div>
               <div class="hotspot-label">${h.label}</div>
@@ -1404,10 +1441,11 @@
       }
 
       // =========================================================================
-      // 6. SCENE SWITCHER & BOTTOM BAR
+      // 6. SCENE SWITCHER & BOTTOM BAR (WITH SEPARATE DRONE 360° MODAL BUTTON)
       // =========================================================================
       const sceneBar = document.getElementById('scene-bar');
       const fpRadar = document.getElementById('fp-radar');
+      const droneModalBg = document.getElementById('drone-modal-bg');
 
       function renderSceneBar() {
         sceneBar.innerHTML = '';
@@ -1418,6 +1456,17 @@
           btn.addEventListener('click', () => switchScene(s.id, true));
           sceneBar.appendChild(btn);
         });
+
+        // Separate interactive 'Дрон 360°' dashed-gold option pill
+        const droneBtn = document.createElement('button');
+        droneBtn.type = 'button';
+        droneBtn.className = 'scene-pill drone-pill';
+        droneBtn.innerHTML = `<i class="fa-solid fa-helicopter"></i><span>Дрон 360°</span>`;
+        droneBtn.addEventListener('click', () => {
+          infoPopover.classList.remove('open');
+          droneModalBg.classList.add('open');
+        });
+        sceneBar.appendChild(droneBtn);
       }
 
       function updateFloorplanActive(sceneObj) {
@@ -1451,7 +1500,7 @@
         fov = targetFov = 72;
 
         sceneSubtitle.textContent = `Club Residence • JVC, Dubai — ${targetObj.subtitle}`;
-        droneTelemetry.classList.toggle('hidden', targetObj.id !== 'drone');
+        droneTelemetry.classList.toggle('hidden', targetObj.id !== 'entrance');
 
         buildHotspots(targetObj);
         renderSceneBar();
@@ -1511,6 +1560,21 @@
         fileInput.value = '';
       });
 
+      // Drone 360° Prompt Modal Controls
+      document.getElementById('drone-modal-close').addEventListener('click', () => {
+        droneModalBg.classList.remove('open');
+      });
+      document.getElementById('btn-drone-cancel').addEventListener('click', () => {
+        droneModalBg.classList.remove('open');
+      });
+      droneModalBg.addEventListener('click', (e) => {
+        if (e.target === droneModalBg) droneModalBg.classList.remove('open');
+      });
+      document.getElementById('btn-drone-upload').addEventListener('click', () => {
+        droneModalBg.classList.remove('open');
+        fileInput.click();
+      });
+
       // Sales Office Modal
       const contactBg = document.getElementById('contact-modal-bg');
       const priceConfirm = document.getElementById('price-confirm');
@@ -1565,9 +1629,9 @@
         renderer.render(scene, camera);
       }
 
-      // Start directly on Drone 360° Scene
+      // Start directly on Entrance Scene
       renderSceneBar();
-      switchScene('drone', false);
+      switchScene('entrance', false);
       animate();
     };
   </script>
