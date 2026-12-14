@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Segrex Development — 360° Тур с дрона</title>
+
+  <!-- Fonts & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    :root {
+      --obsidian: #11100E;
+      --obsidian-soft: #1B1916;
+      --gold: #C8A96A;
+      --gold-bright: #DFC388;
+      --travertine: #E8DFD1;
+      --offwhite: #F6F3ED;
+      --muted: #A9A295;
+      --glass: rgba(17, 16, 14, 0.72);
+      --glass-strong: rgba(17, 16, 14, 0.88);
+      --border: rgba(200, 169, 106, 0.24);
+      --border-soft: rgba(246, 243, 237, 0.12);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--obsidian);
+      color: var(--offwhite);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Fullscreen WebGL Canvas */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Cinematic Transition Vignette */
+    #transition-fade {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(17, 16, 14, 0.35) 0%, rgba(17, 16, 14, 0.92) 100%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+      transition: opacity 0.32s ease;
+    }
+    #transition-fade.active {
+      opacity: 1;
+    }
+
+    /* 3D Projected Hotspots Layer */
+    #hotspots-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    /* Navigation Hotspot (Champagne Gold Ring) */
+    .hotspot-nav {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      transition: opacity 0.2s ease;
+    }
+    .hotspot-ring {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: rgba(17, 16, 14, 0.56);
+      border: 2px solid var(--gold);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--gold-bright);
+      font-size: 14px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55), 0 0 0 0 rgba(200, 169, 106, 0.65);
+      animation: pulseGold 2.3s infinite;
+      transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+    .hotspot-nav.primary-drone .hotspot-ring {
+      width: 54px;
+      height: 54px;
+      background: rgba(200, 169, 106, 0.28);
+      border-width: 2.5px;
+      font-size: 16px;
+    }
+    .hotspot-nav:hover .hotspot-ring,
+    .hotspot-nav:active .hotspot-ring {
+      transform: scale(1.14);
+      background: var(--gold);
+      color: var(--obsidian);
+    }
+    .hotspot-label {
+      background: var(--glass-strong);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--offwhite);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    .hotspot-nav.primary-drone .hotspot-label {
+      border-color: var(--gold);
+      color: var(--gold-bright);
+    }
+
+    /* Info Hotspot */
+    .hotspot-info {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--glass-strong);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 5px 10px 5px 6px;
+      border-radius: var(--radius-pill);
+      color: var(--offwhite);
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+      white-space: nowrap;
+    }
+    .hotspot-info-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(200, 169, 106, 0.2);
+      border: 1.5px solid var(--gold);
+      color: var(--gold-bright);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+    .hotspot-info:hover,
+    .hotspot-info:active {
+      transform: translate(-50%, -50%) scale(1.06);
+      border-color: var(--gold-bright);
+      background: rgba(27, 25, 22, 0.96);
+    }
+
+    @keyframes pulseGold {
+      0% { box-shadow: 0 6px 22px rgba(0,0,0,0.55), 0 0 0 0 rgba(200, 169, 106, 0.65); }
+      70% { box-shadow: 0 6px 22px rgba(0,0,0,0.55), 0 0 0 15px rgba(200, 169, 106, 0); }
+      100% { box-shadow: 0 6px 22px rgba(0,0,0,0.55), 0 0 0 0 rgba(200, 169, 106, 0); }
+    }
+
+    /* Top HUD */
+    .hud-top {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      left: calc(14px + env(safe-area-inset-left));
+      right: calc(14px + env(safe-area-inset-right));
+      z-index: 15;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .brand-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .brand-card {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 10px 15px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+    }
+    .brand-emblem {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(200, 169, 106, 0.22), rgba(200, 169, 106, 0.05));
+      border: 1px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand-name {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      color: var(--offwhite);
+      line-height: 1.05;
+    }
+    .demo-pill {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+      color: var(--obsidian);
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--travertine);
+      opacity: 0.85;
+      margin-top: 3px;
+    }
+
+    /* Drone Telemetry Pill */
+    #drone-telemetry {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      align-self: flex-start;
+      background: rgba(17, 16, 14, 0.8);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(200, 169, 106, 0.45);
+      border-radius: var(--radius-pill);
+      padding: 6px 13px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.9px;
+      color: var(--gold-bright);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #drone-telemetry.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-6px);
+    }
+    .telemetry-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gold-bright);
+      box-shadow: 0 0 10px var(--gold-bright);
+      animation: blinkDot 1.6s infinite;
+    }
+    @keyframes blinkDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    /* Top-Right Glass Toolbar */
+    .controls-bar {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: var(--radius-md);
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-soft);
+      color: var(--offwhite);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+      white-space: nowrap;
+    }
+    .ctrl-btn:hover {
+      background: rgba(200, 169, 106, 0.16);
+      border-color: var(--border);
+    }
+    .ctrl-btn.active {
+      background: rgba(200, 169, 106, 0.22);
+      border-color: var(--gold);
+      color: var(--gold-bright);
+    }
+    .ctrl-btn i {
+      font-size: 13px;
+    }
+
+    /* Loading Indicator */
+    #loading-pill {
+      position: fixed;
+      top: calc(78px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 25;
+      background: var(--glass-strong);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--offwhite);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    #loading-pill.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .mini-spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(232, 223, 209, 0.2);
+      border-top-color: var(--gold-bright);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Non-blocking Toast */
+    #toast {
+      position: fixed;
+      top: calc(78px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      background: var(--glass-strong);
+      border: 1px solid var(--gold);
+      color: var(--offwhite);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: var(--radius-md);
+      display: none;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    /* Interactive 2D Floor Plan + Drone Radar Widget */
+    #floorplan-panel {
+      position: fixed;
+      left: calc(14px + env(safe-area-inset-left));
+      bottom: calc(92px + env(safe-area-inset-bottom));
+      z-index: 16;
+      width: 256px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 12px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.58);
+      display: none;
+    }
+    #floorplan-panel.open {
+      display: block;
+    }
+    .fp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .fp-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: var(--offwhite);
+    }
+    .fp-sub {
+      font-size: 10px;
+      color: var(--gold-bright);
+      font-weight: 600;
+      letter-spacing: 0.4px;
+    }
+    .fp-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 10px;
+      background: #141210;
+      border: 1px solid rgba(200, 169, 106, 0.16);
+    }
+    .fp-zone {
+      cursor: pointer;
+      transition: fill 0.18s ease, stroke 0.18s ease;
+    }
+    .fp-zone:hover {
+      fill: rgba(200, 169, 106, 0.2);
+    }
+    .fp-zone.active {
+      fill: rgba(200, 169, 106, 0.28);
+      stroke: var(--gold-bright);
+    }
+    .fp-text {
+      font-size: 8px;
+      fill: var(--travertine);
+      font-weight: 600;
+      pointer-events: none;
+      text-anchor: middle;
+    }
+    .fp-drone-badge {
+      cursor: pointer;
+    }
+
+    /* Info Popover Card */
+    #info-popover {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 28;
+      width: min(360px, 90vw);
+      background: var(--glass-strong);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--gold);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.68);
+      display: none;
+    }
+    #info-popover.open {
+      display: block;
+    }
+    .popover-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .popover-badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--gold-bright);
+    }
+    .popover-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--offwhite);
+      margin-top: 3px;
+      line-height: 1.15;
+    }
+    .popover-close {
+      background: rgba(246, 243, 237, 0.1);
+      border: 1px solid var(--border-soft);
+      color: var(--offwhite);
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .popover-body {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--travertine);
+    }
+
+    /* Bottom-Right Gold Sales CTA */
+    .cta-sales {
+      position: fixed;
+      right: calc(14px + env(safe-area-inset-right));
+      bottom: calc(82px + env(safe-area-inset-bottom));
+      z-index: 15;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      color: var(--obsidian);
+      border: none;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(200, 169, 106, 0.35);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .cta-sales:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 32px rgba(200, 169, 106, 0.48);
+    }
+
+    /* Sales Office Modal */
+    #contact-modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(10, 9, 8, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    #contact-modal-bg.open {
+      display: flex;
+    }
+    .contact-modal {
+      width: min(390px, 100%);
+      background: var(--obsidian-soft);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.7);
+    }
+    .office-row {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      margin-bottom: 18px;
+    }
+    .office-badge {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--gold-bright), #9B7B3E);
+      color: var(--obsidian);
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-weight: 700;
+      font-size: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .office-name {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 21px;
+      font-weight: 700;
+      color: var(--offwhite);
+    }
+    .office-role {
+      font-size: 12px;
+      color: var(--gold-bright);
+      margin-top: 2px;
+    }
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+    .modal-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.2s ease, transform 0.15s ease;
+    }
+    .modal-btn:active {
+      transform: scale(0.99);
+    }
+    .modal-btn.wa {
+      background: #25D366;
+      color: #062814;
+    }
+    .modal-btn.gold {
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      color: var(--obsidian);
+    }
+    .modal-btn.call {
+      background: rgba(246, 243, 237, 0.08);
+      color: var(--offwhite);
+      border: 1px solid var(--border-soft);
+    }
+    #price-confirm {
+      display: none;
+      font-size: 12px;
+      color: var(--gold-bright);
+      background: rgba(200, 169, 106, 0.12);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+    .b2b-note {
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--muted);
+      background: rgba(246, 243, 237, 0.04);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    /* Bottom Scene Switcher Bar */
+    .hud-bottom {
+      position: fixed;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      left: calc(14px + env(safe-area-inset-left));
+      right: calc(14px + env(safe-area-inset-right));
+      z-index: 15;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .scene-bar {
+      pointer-events: auto;
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      max-width: 100%;
+      padding: 7px;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
+      scrollbar-width: none;
+    }
+    .scene-bar::-webkit-scrollbar {
+      display: none;
+    }
+    .scene-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+      padding: 9px 15px;
+      border-radius: var(--radius-pill);
+      border: 1px solid transparent;
+      background: rgba(246, 243, 237, 0.05);
+      color: var(--travertine);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .scene-pill:hover {
+      background: rgba(200, 169, 106, 0.14);
+      color: var(--offwhite);
+    }
+    .scene-pill.active {
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      color: var(--obsidian);
+      border-color: var(--gold-bright);
+      box-shadow: 0 4px 16px rgba(200, 169, 106, 0.35);
+    }
+
+    /* Mobile Responsive Tuning (iPhone Safari & Android Chrome) */
+    @media (max-width: 720px) {
+      .brand-card {
+        padding: 8px 11px;
+        gap: 9px;
+      }
+      .brand-emblem {
+        width: 30px;
+        height: 30px;
+      }
+      .brand-name {
+        font-size: 15px;
+        letter-spacing: 0.9px;
+      }
+      .brand-sub {
+        font-size: 10px;
+      }
+      #drone-telemetry {
+        font-size: 9.5px;
+        padding: 5px 10px;
+      }
+      .ctrl-btn {
+        height: 36px;
+        padding: 0 10px;
+      }
+      .ctrl-btn .btn-text {
+        display: none;
+      }
+      .cta-sales {
+        bottom: calc(76px + env(safe-area-inset-bottom));
+        padding: 10px 14px;
+        font-size: 11.5px;
+      }
+      #floorplan-panel {
+        width: 224px;
+        bottom: calc(124px + env(safe-area-inset-bottom));
+      }
+      .scene-pill {
+        padding: 8px 12px;
+        font-size: 11.5px;
+      }
+      .hotspot-info-text {
+        display: none;
+      }
+      .hotspot-info {
+        padding: 4px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- WebGL 360° Viewport -->
+  <div id="canvas-container"></div>
+  <div id="transition-fade"></div>
+
+  <!-- 3D-to-2D Projected Hotspots -->
+  <div id="hotspots-layer"></div>
+
+  <!-- Non-blocking Loading Pill -->
+  <div id="loading-pill" class="visible">
+    <div class="mini-spinner"></div>
+    <span id="loading-label">Загрузка Дрон 360°...</span>
+  </div>
+  <div id="toast"></div>
+
+  <!-- Top HUD -->
+  <header class="hud-top">
+    <div class="brand-stack">
+      <div class="brand-card">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L21 7V17L12 22L3 17V7L12 2Z" stroke="#DFC388" stroke-width="1.6"/>
+            <path d="M12 6L17 9V15L12 18L7 15V9L12 6Z" fill="#C8A96A" fill-opacity="0.3" stroke="#C8A96A" stroke-width="1.2"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <span class="brand-name">SEGREX DEVELOPMENT</span>
+            <span class="demo-pill">3D TOUR DEMO</span>
+          </div>
+          <div class="brand-sub" id="scene-subtitle">Club Residence • JVC, Dubai — Аэросъёмка 45 м</div>
+        </div>
+      </div>
+
+      <!-- Drone Telemetry HUD Pill -->
+      <div id="drone-telemetry">
+        <span class="telemetry-dot"></span>
+        <span>DRONE 360° • ALT 45m • JVC, DUBAI</span>
+      </div>
+    </div>
+
+    <!-- Top-Right Toolbar -->
+    <div class="controls-bar">
+      <button class="ctrl-btn active" id="btn-autorotate" title="Авто-обзор">
+        <i class="fa-solid fa-rotate"></i>
+        <span class="btn-text">Авто-обзор</span>
+      </button>
+      <button class="ctrl-btn" id="btn-floorplan" title="План и радар дрона">
+        <i class="fa-solid fa-map"></i>
+        <span class="btn-text">План</span>
+      </button>
+      <button class="ctrl-btn" id="btn-upload" title="Загрузить своё 360° фото">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+        <span class="btn-text">Загрузить 360°</span>
+      </button>
+      <button class="ctrl-btn" id="btn-fullscreen" title="Полный экран">
+        <i class="fa-solid fa-expand"></i>
+        <span class="btn-text">Экран</span>
+      </button>
+      <input type="file" id="custom-file-input" accept="image/jpeg,image/png,image/webp" style="display:none;" />
+    </div>
+  </header>
+
+  <!-- Interactive 2D Floor Plan & Drone Radar Widget -->
+  <aside id="floorplan-panel">
+    <div class="fp-header">
+      <span class="fp-title">План резиденции • JVC</span>
+      <span class="fp-sub">145 м² + Rooftop</span>
+    </div>
+    <svg class="fp-svg" viewBox="0 0 240 190">
+      <!-- Drone Exterior Zone -->
+      <g class="fp-drone-badge" data-scene="drone">
+        <rect class="fp-zone active" data-scene="drone" x="12" y="10" width="216" height="30" rx="6" fill="rgba(200,169,106,0.12)" stroke="#C8A96A" stroke-dasharray="4 3" stroke-width="1.2" />
+        <text class="fp-text" x="120" y="28" style="fill:#DFC388; font-weight:700;">DRONE 45m • АЭРООБЗОР ЖК</text>
+      </g>
+
+      <!-- Rooftop Terrace -->
+      <rect class="fp-zone" data-scene="rooftop" x="12" y="48" width="216" height="32" rx="5" fill="#1D1B18" stroke="#575148" stroke-width="1.2" />
+      <text class="fp-text" x="120" y="67">Терраса / Rooftop</text>
+
+      <!-- Living Room -->
+      <rect class="fp-zone" data-scene="living" x="12" y="86" width="124" height="54" rx="5" fill="#1D1B18" stroke="#575148" stroke-width="1.2" />
+      <text class="fp-text" x="74" y="116">Гостиная</text>
+
+      <!-- Master Bedroom -->
+      <rect class="fp-zone" data-scene="bedroom" x="142" y="86" width="86" height="94" rx="5" fill="#1D1B18" stroke="#575148" stroke-width="1.2" />
+      <text class="fp-text" x="185" y="136">Спальня</text>
+
+      <!-- Lobby / Lounge -->
+      <rect class="fp-zone" data-scene="lobby" x="12" y="146" width="124" height="34" rx="5" fill="#1D1B18" stroke="#575148" stroke-width="1.2" />
+      <text class="fp-text" x="74" y="166">Лобби и Лаунж</text>
+
+      <!-- Live Rotating Gold FOV Radar Cone -->
+      <g id="fp-radar" transform="translate(120, 25) rotate(0)">
+        <path d="M 0 0 L -18 -32 A 36 36 0 0 1 18 -32 Z" fill="rgba(200, 169, 106, 0.38)" />
+        <circle cx="0" cy="0" r="4.5" fill="#DFC388" stroke="#11100E" stroke-width="1.5" />
+      </g>
+    </svg>
+  </aside>
+
+  <!-- Info Hotspot Popover -->
+  <div id="info-popover">
+    <div class="popover-head">
+      <div>
+        <div class="popover-badge" id="popover-badge">Особенность проекта</div>
+        <div class="popover-title" id="popover-title">Заголовок</div>
+      </div>
+      <button class="popover-close" id="popover-close" aria-label="Закрыть">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <p class="popover-body" id="popover-body"></p>
+  </div>
+
+  <!-- Bottom-Right Lead Capture CTA -->
+  <button class="cta-sales" id="btn-contact">
+    <i class="fa-brands fa-whatsapp"></i>
+    <span>Связаться с отделом продаж</span>
+  </button>
+
+  <!-- Segrex Sales Office Modal -->
+  <div id="contact-modal-bg">
+    <div class="contact-modal">
+      <div class="popover-head" style="margin-bottom: 14px;">
+        <div class="popover-badge">Segrex Sales Office • JVC, Dubai</div>
+        <button class="popover-close" id="contact-close" aria-label="Закрыть">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="office-row">
+        <div class="office-badge">SD</div>
+        <div>
+          <div class="office-name">Отдел продаж Segrex</div>
+          <div class="office-role">Клубные резиденции • DLD Escrow • Прямой девелопер</div>
+        </div>
+      </div>
+      <div id="price-confirm">
+        Запрос на планировки и актуальный прайс-лист сформирован. В боевой версии заявка мгновенно уходит в CRM девелопера и на WhatsApp ответственного брокера.
+      </div>
+      <div class="modal-actions">
+        <a class="modal-btn wa" href="https://wa.me/971500000000?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%20%D0%98%D0%BD%D1%82%D0%B5%D1%80%D0%B5%D1%81%D1%83%D0%B5%D1%82%20%D0%BF%D1%80%D0%BE%D0%B5%D0%BA%D1%82%20Segrex%20Development%20%D0%B8%D0%B7%20360%C2%B0%20%D1%82%D1%83%D1%80%D0%B0." target="_blank" rel="noopener">
+          <i class="fa-brands fa-whatsapp"></i> Написать в WhatsApp
+        </a>
+        <button class="modal-btn gold" id="btn-request-price" type="button">
+          <i class="fa-solid fa-file-lines"></i> Запросить планировки и прайс
+        </button>
+        <a class="modal-btn call" href="tel:+97140000000">
+          <i class="fa-solid fa-phone"></i> Позвонить в офис продаж
+        </a>
+      </div>
+      <div class="b2b-note">
+        <strong>B2B-интеграция:</strong> в рабочем проекте эта кнопка подключается напрямую к вашей CRM (Bitrix24 / HubSpot / Salesforce) или личному WhatsApp брокера с передачей названия юнита.
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Scene Switcher Bar -->
+  <nav class="hud-bottom">
+    <div class="scene-bar" id="scene-bar"></div>
+  </nav>
+
+  <script>
+    window.onload = function () {
+      // =========================================================================
+      // 1. SCENES CONFIGURATION (5 REAL POLY HAVEN CC0 360° PANORAMAS)
+      // =========================================================================
+      const SCENES = [
+        {
+          id: 'drone',
+          name: 'Дрон 360°',
+          icon: 'fa-solid fa-helicopter',
+          subtitle: 'Аэросъёмка района • 45 м • JVC, Dubai',
+          url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/modern_buildings_2.jpg',
+          fallbackType: 'drone',
+          initialYaw: 12,
+          initialPitch: -10,
+          mapPos: { x: 120, y: 25 },
+          hotspots: [
+            {
+              type: 'nav',
+              primary: true,
+              target: 'living',
+              label: 'Спуститься в резиденцию',
+              yaw: 18,
+              pitch: -22
+            },
+            {
+              type: 'nav',
+              target: 'rooftop',
+              label: 'Перейти на террасу / Rooftop',
+              yaw: -42,
+              pitch: -14
+            },
+            {
+              type: 'info',
+              yaw: 78,
+              pitch: -2,
+              shortLabel: 'JVC • 15 мин до Marina',
+              badge: 'Локация и логистика',
+              title: 'JVC District • 15 мин до Dubai Marina',
+              text: 'Удобный выезд на Al Khail Road и Hessa Street: 15 минут до Dubai Marina и Palm Jumeirah, 20 минут до Downtown Dubai. Высокая арендная доходность (ROI 7–9% годовых).'
+            },
+            {
+              type: 'info',
+              yaw: -110,
+              pitch: -6,
+              shortLabel: 'Rooftop Infinity Pool',
+              badge: 'Клубная инфраструктура',
+              title: 'Клубный формат • Rooftop Infinity Pool',
+              text: 'Приватный бассейн с панорамным видом на горизонт Дубая, лаунж-зона, фитнес-студия и ландшафтный двор — в стиле бутиковых проектов Stonehenge и Vitality Residence.'
+            }
+          ]
+        },
+        {
+          id: 'lobby',
+          name: 'Лобби и Лаунж',
+          icon: 'fa-solid fa-couch',
+          subtitle: 'Травертин и натуральное дерево',
+          url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/wooden_lounge.jpg',
+          fallbackType: 'interior',
+          initialYaw: -15,
+          initialPitch: -2,
+          mapPos: { x: 74, y: 163 },
+          hotspots: [
+            { type: 'nav', target: 'living', label: 'В гостиную', yaw: 24, pitch: -12 },
+            { type: 'nav', target: 'drone',  label: 'Взлететь на дрон 360°', yaw: -150, pitch: 8 },
+            {
+              type: 'info',
+              yaw: -32,
+              pitch: 2,
+              shortLabel: 'Отделка травертином',
+              badge: 'Материалы и эстетика',
+              title: 'Натуральный травертин и дерево',
+              text: 'Дизайнерское лобби с консьерж-сервисом 24/7, тёплой палитрой натурального камня и мягким архитектурным освещением.'
+            }
+          ]
+        },
+        {
+          id: 'living',
+          name: 'Гостиная',
+          icon: 'fa-solid fa-door-open',
+          subtitle: 'Панорамное остекление • 145 м²',
+          url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/lebombo.jpg',
+          fallbackType: 'interior',
+          initialYaw: 15,
+          initialPitch: -2,
+          mapPos: { x: 74, y: 113 },
+          hotspots: [
+            { type: 'nav', target: 'lobby',   label: 'В лобби и лаунж', yaw: 145, pitch: -14 },
+            { type: 'nav', target: 'bedroom', label: 'В мастер-спальню', yaw: 62, pitch: -12 },
+            { type: 'nav', target: 'rooftop', label: 'На террасу / Rooftop', yaw: -40, pitch: -8 },
+            {
+              type: 'info',
+              yaw: -6,
+              pitch: 8,
+              shortLabel: 'Потолки 3.2 м • Smart Home',
+              badge: 'Архитектура юнита',
+              title: 'Потолки 3.2 м и система «Умный дом»',
+              text: 'Панорамное остекление в пол, встроенная европейская техника, управление климатом и светом со смартфона. Сделка защищена через DLD Escrow.'
+            }
+          ]
+        },
+        {
+          id: 'bedroom',
+          name: 'Мастер-спальня',
+          icon: 'fa-solid fa-bed',
+          subtitle: 'Приватная зона и гардеробная',
+          url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/hotel_room.jpg',
+          fallbackType: 'interior',
+          initialYaw: 0,
+          initialPitch: -4,
+          mapPos: { x: 185, y: 133 },
+          hotspots: [
+            { type: 'nav', target: 'living',  label: 'В гостиную', yaw: 165, pitch: -14 },
+            { type: 'nav', target: 'rooftop', label: 'На террасу / Rooftop', yaw: -65, pitch: -10 },
+            {
+              type: 'info',
+              yaw: 12,
+              pitch: -5,
+              shortLabel: 'Приватный комфорт',
+              badge: 'Мастер-блок',
+              title: 'Приватная спальня с гардеробной',
+              text: 'Акустическая изоляция, блэкаут-шторы с электроприводом и собственная ванная комната с сантехникой премиум-класса.'
+            }
+          ]
+        },
+        {
+          id: 'rooftop',
+          name: 'Терраса / Rooftop',
+          icon: 'fa-solid fa-sun',
+          subtitle: 'Закатная лаунж-зона',
+          url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/venice_sunset.jpg',
+          fallbackType: 'drone',
+          initialYaw: 10,
+          initialPitch: -3,
+          mapPos: { x: 120, y: 64 },
+          hotspots: [
+            { type: 'nav', target: 'drone',  label: 'Подняться на дрон (45 м)', yaw: 0, pitch: 18 },
+            { type: 'nav', target: 'living', label: 'Вернуться в гостиную', yaw: 175, pitch: -12 },
+            {
+              type: 'info',
+              yaw: -30,
+              pitch: 2,
+              shortLabel: 'Инвестиции • DLD Escrow',
+              badge: 'Условия покупки',
+              title: 'Прямая продажа от девелопера',
+              text: 'Гибкий план рассрочки, защита средств на эскроу-счетах DLD и высокий спрос на долгосрочную и посуточную аренду в JVC.'
+            }
+          ]
+        }
+      ];
+
+      // =========================================================================
+      // 2. THREE.JS SETUP (OPTIMIZED FOR IPHONE SAFARI & DESKTOP)
+      // =========================================================================
+      const container = document.getElementById('canvas-container');
+      const hotspotsLayer = document.getElementById('hotspots-layer');
+      const transitionFade = document.getElementById('transition-fade');
+      const loadingPill = document.getElementById('loading-pill');
+      const loadingLabel = document.getElementById('loading-label');
+      const toastEl = document.getElementById('toast');
+      const droneTelemetry = document.getElementById('drone-telemetry');
+      const sceneSubtitle = document.getElementById('scene-subtitle');
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1100);
+      camera.position.set(0, 0, 0);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      // Inverted sphere for 360° equirectangular projection
+      const sphereGeo = new THREE.SphereGeometry(500, 60, 40);
+      sphereGeo.scale(-1, 1, 1);
+      const sphereMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const sphereMesh = new THREE.Mesh(sphereGeo, sphereMat);
+      scene.add(sphereMesh);
+
+      // =========================================================================
+      // 3. SAFE TEXTURE LOADER + IPHONE SAFARI DOWNSIZING + PROCEDURAL FALLBACK
+      // =========================================================================
+      const textureCache = new Map();
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || window.innerWidth < 900;
+      const glMaxSize = renderer.capabilities.maxTextureSize || 4096;
+      const maxW = Math.min(glMaxSize, isMobile ? 2048 : 4096);
+      const maxH = Math.floor(maxW / 2);
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.style.display = 'block';
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => { toastEl.style.display = 'none'; }, 3800);
+      }
+
+      function setLoading(visible, text) {
+        if (text) loadingLabel.textContent = text;
+        loadingPill.classList.toggle('visible', visible);
+      }
+
+      // Procedural fallback if an external CDN image fails to load
+      function createProceduralFallbackTexture(type) {
+        const w = 1024, h = 512;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+
+        if (type === 'drone') {
+          const grad = ctx.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0.0, '#141B29');
+          grad.addColorStop(0.38, '#3B342E');
+          grad.addColorStop(0.50, '#D4A86A');
+          grad.addColorStop(0.56, '#2A2520');
+          grad.addColorStop(1.0, '#11100E');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+
+          // Subtle skyline silhouettes along horizon
+          ctx.fillStyle = 'rgba(17, 16, 14, 0.72)';
+          for (let x = 0; x < w; x += 28) {
+            const bh = 14 + ((x * 37) % 48);
+            ctx.fillRect(x, h * 0.52 - bh, 18, bh + 12);
+          }
+        } else {
+          const grad = ctx.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0.0, '#2B2723');
+          grad.addColorStop(0.35, '#CFC3B2');
+          grad.addColorStop(0.55, '#E8DFD1');
+          grad.addColorStop(0.75, '#4A433B');
+          grad.addColorStop(1.0, '#1C1916');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.generateMipmaps = false;
+        return tex;
+      }
+
+      function loadEquirectangularTexture(url, fallbackType) {
+        if (textureCache.has(url)) {
+          return Promise.resolve(textureCache.get(url));
+        }
+
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+
+          img.onload = () => {
+            try {
+              let targetW = img.naturalWidth || img.width;
+              let targetH = img.naturalHeight || img.height;
+              if (targetW > maxW || targetH > maxH) {
+                const scale = Math.min(maxW / targetW, maxH / targetH);
+                targetW = Math.max(512, Math.floor(targetW * scale));
+                targetH = Math.max(256, Math.floor(targetH * scale));
+              }
+
+              const offscreen = document.createElement('canvas');
+              offscreen.width = targetW;
+              offscreen.height = targetH;
+              const ctx = offscreen.getContext('2d');
+              ctx.drawImage(img, 0, 0, targetW, targetH);
+
+              const tex = new THREE.CanvasTexture(offscreen);
+              tex.encoding = THREE.sRGBEncoding;
+              tex.minFilter = THREE.LinearFilter;
+              tex.magFilter = THREE.LinearFilter;
+              tex.generateMipmaps = false;
+              tex.needsUpdate = true;
+
+              textureCache.set(url, tex);
+              resolve(tex);
+            } catch (e) {
+              resolve(createProceduralFallbackTexture(fallbackType));
+            }
+          };
+
+          img.onerror = () => {
+            showToast('Внешняя панорама недоступна — включён резервный режим.');
+            resolve(createProceduralFallbackTexture(fallbackType));
+          };
+
+          img.src = url;
+        });
+      }
+
+      // =========================================================================
+      // 4. CAMERA STATE, SMOOTH INERTIA, MOUSE & TOUCH CONTROLS
+      // =========================================================================
+      let currentScene = null;
+      let yaw = 12, targetYaw = 12;
+      let pitch = -10, targetPitch = -10;
+      let fov = 72, targetFov = 72;
+      let autoRotate = true;
+      let isDragging = false;
+      let lastX = 0, lastY = 0;
+      let pinchStartDist = 0;
+      let activeHotspotEls = [];
+
+      function degToRad(d) { return d * Math.PI / 180; }
+
+      function sphericalToVec3(yawDeg, pitchDeg, radius = 400) {
+        const phi = degToRad(90 - pitchDeg);
+        const theta = degToRad(yawDeg);
+        return new THREE.Vector3(
+          radius * Math.sin(phi) * Math.cos(theta),
+          radius * Math.cos(phi),
+          radius * Math.sin(phi) * Math.sin(theta)
+        );
+      }
+
+      container.addEventListener('mousedown', (e) => {
+        isDragging = true;
+        autoRotate = false;
+        updateAutoRotateBtn();
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        const sens = (fov / 72) * 0.18;
+        targetYaw -= dx * sens;
+        targetPitch = Math.max(-82, Math.min(82, targetPitch + dy * sens));
+      });
+      window.addEventListener('mouseup', () => { isDragging = false; });
+
+      container.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        targetFov = Math.max(40, Math.min(95, targetFov + e.deltaY * 0.04));
+      }, { passive: false });
+
+      container.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          isDragging = true;
+          autoRotate = false;
+          updateAutoRotateBtn();
+          lastX = e.touches[0].clientX;
+          lastY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          isDragging = false;
+          pinchStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      container.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && isDragging) {
+          const dx = e.touches[0].clientX - lastX;
+          const dy = e.touches[0].clientY - lastY;
+          lastX = e.touches[0].clientX;
+          lastY = e.touches[0].clientY;
+          const sens = (fov / 72) * 0.24;
+          targetYaw -= dx * sens;
+          targetPitch = Math.max(-82, Math.min(82, targetPitch + dy * sens));
+        } else if (e.touches.length === 2) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const delta = (pinchStartDist - dist) * 0.14;
+          pinchStartDist = dist;
+          targetFov = Math.max(40, Math.min(95, targetFov + delta));
+        }
+      }, { passive: true });
+
+      container.addEventListener('touchend', () => { isDragging = false; });
+
+      // =========================================================================
+      // 5. 3D PROJECTED HOTSPOTS & INFO CARD
+      // =========================================================================
+      const infoPopover = document.getElementById('info-popover');
+      const popoverBadge = document.getElementById('popover-badge');
+      const popoverTitle = document.getElementById('popover-title');
+      const popoverBody = document.getElementById('popover-body');
+
+      document.getElementById('popover-close').addEventListener('click', () => {
+        infoPopover.classList.remove('open');
+      });
+
+      function buildHotspots(sceneObj) {
+        hotspotsLayer.innerHTML = '';
+        activeHotspotEls = [];
+        if (!sceneObj.hotspots) return;
+
+        sceneObj.hotspots.forEach((h) => {
+          const el = document.createElement('div');
+          if (h.type === 'nav') {
+            el.className = 'hotspot-nav' + (h.primary ? ' primary-drone' : '');
+            const arrowIcon = h.primary ? 'fa-arrow-down' : 'fa-chevron-up';
+            el.innerHTML = `
+              <div class="hotspot-ring"><i class="fa-solid ${arrowIcon}"></i></div>
+              <div class="hotspot-label">${h.label}</div>
+            `;
+            el.addEventListener('click', (e) => {
+              e.stopPropagation();
+              switchScene(h.target, true);
+            });
+          } else {
+            el.className = 'hotspot-info';
+            el.innerHTML = `
+              <span class="hotspot-info-icon"><i class="fa-solid fa-info"></i></span>
+              <span class="hotspot-info-text">${h.shortLabel || h.title}</span>
+            `;
+            el.addEventListener('click', (e) => {
+              e.stopPropagation();
+              popoverBadge.textContent = h.badge || 'Особенность проекта';
+              popoverTitle.textContent = h.title;
+              popoverBody.textContent = h.text;
+              infoPopover.classList.add('open');
+            });
+          }
+          hotspotsLayer.appendChild(el);
+          activeHotspotEls.push({ el, pos3D: sphericalToVec3(h.yaw, h.pitch, 400) });
+        });
+      }
+
+      function updateHotspotsProjection() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const camDir = new THREE.Vector3();
+        camera.getWorldDirection(camDir);
+
+        activeHotspotEls.forEach((item) => {
+          const dirToPin = item.pos3D.clone().normalize();
+          if (camDir.dot(dirToPin) <= 0.15) {
+            item.el.style.display = 'none';
+            return;
+          }
+          const projected = item.pos3D.clone().project(camera);
+          const x = (projected.x * 0.5 + 0.5) * w;
+          const y = (-projected.y * 0.5 + 0.5) * h;
+          item.el.style.display = 'flex';
+          item.el.style.left = x + 'px';
+          item.el.style.top = y + 'px';
+        });
+      }
+
+      // =========================================================================
+      // 6. SCENE SWITCHER & BOTTOM BAR
+      // =========================================================================
+      const sceneBar = document.getElementById('scene-bar');
+      const fpRadar = document.getElementById('fp-radar');
+
+      function renderSceneBar() {
+        sceneBar.innerHTML = '';
+        SCENES.forEach((s) => {
+          const btn = document.createElement('button');
+          btn.className = 'scene-pill' + (currentScene && currentScene.id === s.id ? ' active' : '');
+          btn.innerHTML = `<i class="${s.icon}"></i><span>${s.name}</span>`;
+          btn.addEventListener('click', () => switchScene(s.id, true));
+          sceneBar.appendChild(btn);
+        });
+      }
+
+      function updateFloorplanActive(sceneObj) {
+        document.querySelectorAll('.fp-zone').forEach((z) => {
+          z.classList.toggle('active', z.dataset.scene === sceneObj.id);
+        });
+      }
+
+      let isSwitching = false;
+      async function switchScene(sceneId, withZoom = false) {
+        const targetObj = SCENES.find((s) => s.id === sceneId);
+        if (!targetObj || isSwitching) return;
+        if (currentScene && currentScene.id === targetObj.id) return;
+
+        isSwitching = true;
+        infoPopover.classList.remove('open');
+        setLoading(true, `Загрузка: ${targetObj.name}...`);
+
+        if (withZoom && currentScene) {
+          targetFov = Math.max(44, fov - 18);
+          transitionFade.classList.add('active');
+        }
+
+        const tex = await loadEquirectangularTexture(targetObj.url, targetObj.fallbackType);
+        sphereMat.map = tex;
+        sphereMat.needsUpdate = true;
+        currentScene = targetObj;
+
+        yaw = targetYaw = targetObj.initialYaw;
+        pitch = targetPitch = targetObj.initialPitch;
+        fov = targetFov = 72;
+
+        sceneSubtitle.textContent = `Club Residence • JVC, Dubai — ${targetObj.subtitle}`;
+        droneTelemetry.classList.toggle('hidden', targetObj.id !== 'drone');
+
+        buildHotspots(targetObj);
+        renderSceneBar();
+        updateFloorplanActive(targetObj);
+
+        setTimeout(() => {
+          transitionFade.classList.remove('active');
+          setLoading(false);
+          isSwitching = false;
+        }, 200);
+      }
+
+      // =========================================================================
+      // 7. TOOLBAR & MODAL CONTROLS
+      // =========================================================================
+      const btnAuto = document.getElementById('btn-autorotate');
+      function updateAutoRotateBtn() {
+        btnAuto.classList.toggle('active', autoRotate);
+      }
+      btnAuto.addEventListener('click', () => {
+        autoRotate = !autoRotate;
+        updateAutoRotateBtn();
+      });
+
+      const btnFloorplan = document.getElementById('btn-floorplan');
+      const floorplanPanel = document.getElementById('floorplan-panel');
+      btnFloorplan.addEventListener('click', () => {
+        const open = floorplanPanel.classList.toggle('open');
+        btnFloorplan.classList.toggle('active', open);
+      });
+
+      document.querySelectorAll('.fp-zone, .fp-drone-badge').forEach((el) => {
+        el.addEventListener('click', () => switchScene(el.dataset.scene, true));
+      });
+
+      document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)?.call(document.documentElement);
+        } else {
+          (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+        }
+      });
+
+      // Instant Custom 360° Photo Upload (replaces current scene view for testing)
+      const fileInput = document.getElementById('custom-file-input');
+      document.getElementById('btn-upload').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const objectUrl = URL.createObjectURL(file);
+        setLoading(true, 'Загрузка вашего 360° фото...');
+        const tex = await loadEquirectangularTexture(objectUrl, 'interior');
+        sphereMat.map = tex;
+        sphereMat.needsUpdate = true;
+        setLoading(false);
+        showToast('Ваше 360° фото загружено в текущую сцену');
+        fileInput.value = '';
+      });
+
+      // Sales Office Modal
+      const contactBg = document.getElementById('contact-modal-bg');
+      const priceConfirm = document.getElementById('price-confirm');
+      document.getElementById('btn-contact').addEventListener('click', () => {
+        priceConfirm.style.display = 'none';
+        contactBg.classList.add('open');
+      });
+      document.getElementById('contact-close').addEventListener('click', () => contactBg.classList.remove('open'));
+      contactBg.addEventListener('click', (e) => {
+        if (e.target === contactBg) contactBg.classList.remove('open');
+      });
+      document.getElementById('btn-request-price').addEventListener('click', () => {
+        priceConfirm.style.display = 'block';
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // =========================================================================
+      // 8. ANIMATION LOOP
+      // =========================================================================
+      function animate() {
+        requestAnimationFrame(animate);
+
+        if (autoRotate && !isDragging) {
+          targetYaw += 0.055;
+        }
+
+        yaw += (targetYaw - yaw) * 0.1;
+        pitch += (targetPitch - pitch) * 0.1;
+        fov += (targetFov - fov) * 0.12;
+
+        if (Math.abs(camera.fov - fov) > 0.01) {
+          camera.fov = fov;
+          camera.updateProjectionMatrix();
+        }
+
+        const lookTarget = sphericalToVec3(yaw, pitch, 100);
+        camera.lookAt(lookTarget);
+
+        if (currentScene && currentScene.mapPos) {
+          fpRadar.setAttribute(
+            'transform',
+            `translate(${currentScene.mapPos.x}, ${currentScene.mapPos.y}) rotate(${yaw + 90})`
+          );
+        }
+
+        updateHotspotsProjection();
+        renderer.render(scene, camera);
+      }
+
+      // Start directly on Drone 360° Scene
+      renderSceneBar();
+      switchScene('drone', false);
+      animate();
+    };
+  </script>
+</body>
+</html>
